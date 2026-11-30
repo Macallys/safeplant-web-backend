@@ -29,14 +29,27 @@ public static class ActuatorPolicy
             targets.Add(new Target(Extractor, co2High ? On : Off));
         }
 
-        if (noiseKnown)
+        // Mismas reglas que el firmware (reglas B):
+        // exceso = gas o ruido sobre el umbral.
+        // Alarma ON solo con personas y exceso.
+        // Mamparas cerradas solo sin personas y con exceso.
+        // Sin exceso, o con personas, las mamparas quedan abiertas y la alarma apagada
+        // salvo el caso de personas expuestas.
+        var gasHigh = co2Known && co2High;
+        var soundHigh = noiseKnown && noiseHigh;
+        var excess = gasHigh || soundHigh;
+        var excessKnown = excess || (co2Known && noiseKnown);
+        var people = presence == Detected;
+        var empty = presence == Cleared;
+
+        if (empty || (people && excessKnown))
         {
-            targets.Add(new Target(Siren, noiseHigh ? On : Off));
+            targets.Add(new Target(Siren, people && excess ? On : Off));
         }
 
-        if (presence is Detected or Cleared)
+        if (people || (empty && excessKnown))
         {
-            targets.Add(new Target(Barrier, presence == Cleared ? Deployed : Retracted));
+            targets.Add(new Target(Barrier, empty && excess ? Deployed : Retracted));
         }
 
         return targets;
