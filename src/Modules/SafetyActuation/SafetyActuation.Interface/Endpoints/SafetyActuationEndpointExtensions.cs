@@ -13,13 +13,16 @@ public static class SafetyActuationEndpointExtensions
     public static IEndpointRouteBuilder MapSafetyActuationEndpoints(this IEndpointRouteBuilder app)
     {
         var secured = app.MapGroup("").AddEndpointFilter<RequireSessionFilter>();
-        secured.MapPost("/api/v1/areas/{areaId}/actuators/automatic", async (
+        foreach (var path in new[] { "/api/v1/areas/{areaId}/actuators/auto", "/api/v1/areas/{areaId}/actuators/automatic" })
+        {
+        secured.MapPost(path, async (
             string areaId, AutomaticBody body, HttpContext http, IOverrideService overrides, CancellationToken cancellationToken) =>
         {
             var session = Current(http);
             await overrides.RestoreAutomaticAsync(session.Role.ToString(), session.Channel.ToString(), areaId, body.ActuatorType, cancellationToken);
             return Results.NoContent();
         });
+        }
 
         secured.MapGet("/api/v1/areas/operational-status", async (
             HttpContext http,
