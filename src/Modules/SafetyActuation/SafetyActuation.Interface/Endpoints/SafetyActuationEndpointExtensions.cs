@@ -103,6 +103,23 @@ public static class SafetyActuationEndpointExtensions
             return Results.NoContent();
         });
 
+        secured.MapPost("/api/v1/areas/{areaId}/actuators/auto", async (
+            string areaId,
+            ReleaseBody body,
+            HttpContext http,
+            IOverrideService overrides,
+            CancellationToken cancellationToken) =>
+        {
+            var session = Current(http);
+            await overrides.ReleaseAsync(
+                session.Role.ToString(),
+                session.Channel.ToString(),
+                areaId,
+                body.ActuatorType,
+                cancellationToken);
+            return Results.NoContent();
+        });
+
         return app;
     }
 

@@ -30,11 +30,17 @@ public sealed class HttpPlantOverrideLink : IPlantOverrideLink
         _logger = logger;
     }
 
-    public async Task SendAsync(
+    public Task SendAsync(
         Guid areaId,
         string actuatorType,
         string runState,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        PostAsync("/internal/v1/overrides", new { areaId, actuatorType, runState }, cancellationToken);
+
+    public Task ReleaseAsync(Guid areaId, string actuatorType, CancellationToken cancellationToken) =>
+        PostAsync("/internal/v1/overrides/release", new { areaId, actuatorType }, cancellationToken);
+
+    private async Task PostAsync(string path, object body, CancellationToken cancellationToken)
     {
         if (_url is null || string.IsNullOrEmpty(_plantKey))
         {
@@ -46,11 +52,9 @@ public sealed class HttpPlantOverrideLink : IPlantOverrideLink
             var http = _http.CreateClient(HttpClientName);
             using var request = new HttpRequestMessage(
                 HttpMethod.Post,
-                new Uri(new Uri(_url), "/internal/v1/overrides"));
+                new Uri(new Uri(_url), path));
             request.Headers.TryAddWithoutValidation("X-Plant-Key", _plantKey);
-            request.Content = JsonContent.Create(
-                new { areaId, actuatorType, runState },
-                options: JsonOptions);
+            request.Content = JsonContent.Create(body, options: JsonOptions);
             using var response = await http.SendAsync(request, cancellationToken);
             if (response.StatusCode == HttpStatusCode.NoContent)
             {

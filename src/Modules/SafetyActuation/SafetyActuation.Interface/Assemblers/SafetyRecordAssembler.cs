@@ -12,6 +12,8 @@ public sealed record ActionListResponse(IReadOnlyList<ActionResponse> Items);
 
 public sealed record OverrideBody(string? ActuatorType, string? RunState);
 
+public sealed record ReleaseBody(string? ActuatorType);
+
 public static class SafetyRecordAssembler
 {
     public static AlertListResponse ToAlerts(IReadOnlyList<AlertItem> alerts) =>

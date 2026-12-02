@@ -33,4 +33,11 @@ public interface IOverrideService
         string? actuatorType,
         string? runState,
         CancellationToken cancellationToken);
+
+    Task ReleaseAsync(
+        string role,
+        string channel,
+        string? areaId,
+        string? actuatorType,
+        CancellationToken cancellationToken);
 }

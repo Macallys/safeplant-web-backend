@@ -81,6 +81,60 @@ public sealed class OverrideServiceTests
     }
 
     [Fact]
+    public async Task Release_asks_the_plant_to_return_the_actuator_to_auto()
+    {
+        var areaId = Guid.NewGuid();
+        _areas.Setup(a => a.FindByIdAsync(areaId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new IndustrialArea(areaId, "Horno 1", "Nave A", DateTimeOffset.UtcNow));
+
+        await _sut.ReleaseAsync("Supervisor", "Mobile", areaId.ToString(), "Siren", CancellationToken.None);
+
+        _plant.Verify(p => p.ReleaseAsync(areaId, "Siren", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("Loud")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task Release_rejects_unknown_actuator_with_invalid_action(string? actuatorType)
+    {
+        var act = () => _sut.ReleaseAsync(
+            "Supervisor", "Mobile", Guid.NewGuid().ToString(), actuatorType, CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<AppException>();
+        ex.Which.Code.Should().Be("invalid_action");
+        ex.Which.StatusCode.Should().Be(400);
+        _plant.Verify(
+            p => p.ReleaseAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Release_rejects_PlantManager_Web_with_role_not_allowed()
+    {
+        var act = () => _sut.ReleaseAsync(
+            "PlantManager", "Web", Guid.NewGuid().ToString(), "Extractor", CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<AppException>();
+        ex.Which.Code.Should().Be("role_not_allowed");
+        ex.Which.StatusCode.Should().Be(403);
+    }
+
+    [Fact]
+    public async Task Release_returns_area_not_found_for_unknown_area()
+    {
+        var areaId = Guid.NewGuid();
+        _areas.Setup(a => a.FindByIdAsync(areaId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IndustrialArea?)null);
+
+        var act = () => _sut.ReleaseAsync("Supervisor", "Mobile", areaId.ToString(), "Barrier", CancellationToken.None);
+
+        var ex = await act.Should().ThrowAsync<AppException>();
+        ex.Which.Code.Should().Be("area_not_found");
+        ex.Which.StatusCode.Should().Be(404);
+    }
+
+    [Fact]
     public async Task Override_propagates_edge_unreachable_from_plant_link()
     {
         var areaId = Guid.NewGuid();
