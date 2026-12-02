@@ -79,6 +79,57 @@ public sealed class PlantOverrideReceiver
             cancellationToken);
     }
 
+    public async Task RestoreAutomaticAsync(string? plantKey, string? body, CancellationToken cancellationToken)
+    {
+        if (!PlantKeys.Matches(_settings.PlantKey, plantKey))
+            throw new AppException("unauthorized", 401);
+        Guid areaId;
+        string type;
+        try
+        {
+            using var document = JsonDocument.Parse(body ?? "");
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("areaId", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out areaId)
+                || !root.TryGetProperty("actuatorType", out var value) || value.ValueKind != JsonValueKind.String)
+                throw new AppException("invalid_action", 422);
+            type = value.GetString()!;
+        }
+        catch (JsonException) { throw new AppException("invalid_action", 422); }
+        if (type is not ("Extractor" or "Siren" or "Barrier" or "All"))
+            throw new AppException("invalid_action", 422);
+        var area = (await _store.ReadLoopAsync(cancellationToken)).FirstOrDefault(a => a.AreaId == areaId)
+            ?? throw new AppException("area_not_found", 404);
+        var now = _clock.UtcNow;
+        var changes = new List<LocalActuator>();
+        var actions = new List<LocalAction>();
+        var co2Known = area.CarbonDioxide is not null && area.Co2LimitPpm is not null;
+        var noiseKnown = area.Noise is not null && area.NoiseLimitDb is not null;
+        var targets = ActuatorPolicy.Targets(co2Known,
+            co2Known && area.CarbonDioxide!.Ppm >= area.Co2LimitPpm!.Value,
+            noiseKnown, noiseKnown && area.Noise!.Decibels >= area.NoiseLimitDb!.Value, area.Presence?.State);
+        foreach (var selected in type == "All" ? new[] { "Extractor", "Siren", "Barrier" } : new[] { type })
+        {
+            var current = area.Actuators.FirstOrDefault(a => a.Type == selected);
+            var target = targets.FirstOrDefault(t => t.Type == selected);
+            // Auto relinquishes manual control; the ESP32 evaluates its own sensors.
+            var state = target.Type is not null ? target.RunState
+                : current?.RunState ?? (selected == "Barrier" ? "Retracted" : "Off");
+            var published = await _publisher.PublishAsync(areaId, selected, state, ActuatorPolicy.Auto, cancellationToken);
+            actions.Add(new LocalAction(Guid.NewGuid(), areaId, selected, published, now, state, false));
+            if (published)
+                changes.Add(new LocalActuator(current?.Id ?? Guid.NewGuid(), areaId, selected, state, ActuatorPolicy.Auto, now));
+        }
+        var actuators = Merge(area.Actuators, changes);
+        var unsynced = area.Actions.Where(a => !a.Synced).Concat(actions).ToArray();
+        await _store.ApplyUpdateAsync(new AreaUpdate(areaId, false,
+            area.Exposure?.Severity ?? ExposurePolicy.None, area.Exposure?.Highlighted ?? false,
+            false, area.Alerts, changes, actions),
+            SafetySnapshot.Write(areaId, area.Exposure, area.Alerts, actuators, unsynced), cancellationToken);
+        if (actions.Any(a => !a.Succeeded))
+            throw new AppException("edge_unreachable", 503);
+    }
+
     private static bool TryRead(string? body, out Guid areaId, out string actuatorType, out string runState)
     {
         areaId = Guid.Empty;

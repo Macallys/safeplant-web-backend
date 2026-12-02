@@ -9,6 +9,15 @@ public static class PlantHostEndpointExtensions
 {
     public static IEndpointRouteBuilder MapPlantHostEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapPost("/internal/v1/automatic", async (
+            HttpContext http, PlantOverrideReceiver receiver, CancellationToken cancellationToken) =>
+        {
+            using var reader = new StreamReader(http.Request.Body);
+            var body = await reader.ReadToEndAsync(cancellationToken);
+            var key = http.Request.Headers[DeviceEdgeManagement.Domain.Services.TelemetryHeaders.PlantKey].ToString();
+            await receiver.RestoreAutomaticAsync(key, body, cancellationToken);
+            return Results.NoContent();
+        });
         app.MapPost("/internal/v1/overrides", async (
             HttpContext http,
             PlantOverrideReceiver receiver,

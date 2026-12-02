@@ -34,6 +34,15 @@ public sealed class OverrideService : IOverrideService
         await _plant.SendAsync(area.Id, actuatorType!, runState!, cancellationToken);
     }
 
+    public async Task RestoreAutomaticAsync(string role, string channel, string? areaId, string? actuatorType, CancellationToken cancellationToken)
+    {
+        RequireSupervisor(role, channel);
+        if (actuatorType is not ("Extractor" or "Siren" or "Barrier" or "All"))
+            throw new AppException("invalid_action", 400);
+        var area = await FindAreaAsync(areaId, cancellationToken);
+        await _plant.RestoreAutomaticAsync(area.Id, actuatorType!, cancellationToken);
+    }
+
     private async Task<IndustrialArea> FindAreaAsync(string? areaId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(areaId, out var id))

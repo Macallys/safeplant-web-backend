@@ -26,6 +26,7 @@ public interface ISafetyReadService
 
 public interface IOverrideService
 {
+    Task RestoreAutomaticAsync(string role, string channel, string? areaId, string? actuatorType, CancellationToken cancellationToken);
     Task OverrideAsync(
         string role,
         string channel,

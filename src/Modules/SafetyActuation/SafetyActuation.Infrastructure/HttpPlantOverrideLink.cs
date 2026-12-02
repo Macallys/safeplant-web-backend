@@ -30,10 +30,14 @@ public sealed class HttpPlantOverrideLink : IPlantOverrideLink
         _logger = logger;
     }
 
-    public async Task SendAsync(
-        Guid areaId,
-        string actuatorType,
-        string runState,
+    public Task SendAsync(Guid areaId, string actuatorType, string runState, CancellationToken cancellationToken) =>
+        SendCommandAsync("/internal/v1/overrides", new { areaId, actuatorType, runState }, cancellationToken);
+
+    public Task RestoreAutomaticAsync(Guid areaId, string actuatorType, CancellationToken cancellationToken) =>
+        SendCommandAsync("/internal/v1/automatic", new { areaId, actuatorType }, cancellationToken);
+
+    private async Task SendCommandAsync(
+        string path, object command,
         CancellationToken cancellationToken)
     {
         if (_url is null || string.IsNullOrEmpty(_plantKey))
@@ -46,16 +50,19 @@ public sealed class HttpPlantOverrideLink : IPlantOverrideLink
             var http = _http.CreateClient(HttpClientName);
             using var request = new HttpRequestMessage(
                 HttpMethod.Post,
-                new Uri(new Uri(_url), "/internal/v1/overrides"));
+                new Uri(new Uri(_url), path));
             request.Headers.TryAddWithoutValidation("X-Plant-Key", _plantKey);
             request.Content = JsonContent.Create(
-                new { areaId, actuatorType, runState },
+                command,
                 options: JsonOptions);
             using var response = await http.SendAsync(request, cancellationToken);
             if (response.StatusCode == HttpStatusCode.NoContent)
             {
                 return;
             }
+
+            if (path == "/internal/v1/automatic" && response.StatusCode == HttpStatusCode.NotFound)
+                throw new AppException("edge_update_required", 503);
 
             _logger.LogWarning(
                 "Plant override was not accepted. Status {StatusCode}.",
