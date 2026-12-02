@@ -18,6 +18,8 @@ public sealed class EfSafetySyncStore : ISafetySyncStore
     public async Task UpsertAsync(SafetySync sync, CancellationToken cancellationToken)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM public.industrial_areas WHERE id = {sync.AreaId} FOR UPDATE", cancellationToken);
         if (sync.Severity is not null)
         {
             var exposure = await _db.Exposures.SingleOrDefaultAsync(entry => entry.AreaId == sync.AreaId, cancellationToken);

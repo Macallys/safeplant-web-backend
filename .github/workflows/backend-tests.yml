@@ -1,0 +1,35 @@
+name: Backend regression tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: safeplant_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-local
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SAFEPLANT_TEST_POSTGRES: Host=localhost;Database=safeplant_test;Username=postgres;Password=test-only-local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - run: dotnet test tests/SafePlant.UnitTests/SafePlant.UnitTests.csproj -c Release --nologo
+      - run: dotnet publish src/Hosts/Cloud.Api/Cloud.Api.csproj -c Release -o /tmp/safeplant-publish --nologo

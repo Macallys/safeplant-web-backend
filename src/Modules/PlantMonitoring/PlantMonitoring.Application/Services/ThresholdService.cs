@@ -11,6 +11,7 @@ public sealed class ThresholdService : IThresholdService
     private readonly IAreaStore _areas;
     private readonly IThresholdStore _thresholds;
     private readonly IClock _clock;
+    private readonly IAreaSafetyStatus _safety;
     private readonly int _co2MinPpm;
     private readonly int _co2MaxPpm;
     private readonly int _noiseMinDb;
@@ -23,7 +24,8 @@ public sealed class ThresholdService : IThresholdService
         int co2MinPpm,
         int co2MaxPpm,
         int noiseMinDb,
-        int noiseMaxDb)
+        int noiseMaxDb,
+        IAreaSafetyStatus safety)
     {
         _areas = areas;
         _thresholds = thresholds;
@@ -32,6 +34,7 @@ public sealed class ThresholdService : IThresholdService
         _co2MaxPpm = co2MaxPpm;
         _noiseMinDb = noiseMinDb;
         _noiseMaxDb = noiseMaxDb;
+        _safety = safety;
     }
 
     public async Task<AreaThresholds> ConfigureAsync(
@@ -50,18 +53,22 @@ public sealed class ThresholdService : IThresholdService
         var existing = await _thresholds.FindByAreaIdAsync(area.Id, cancellationToken);
         if (existing is null)
         {
-            return await _thresholds.AddAsync(
+            var created = await _thresholds.AddAsync(
                 new AreaThresholds(area.Id, co2, noise, _clock.UtcNow),
                 cancellationToken);
+            await _safety.RefreshAsync(area.Id, cancellationToken);
+            return created;
         }
 
         if (existing.Co2LimitPpm == co2 && existing.NoiseLimitDb == noise)
         {
+            await _safety.RefreshAsync(area.Id, cancellationToken);
             return existing;
         }
 
         existing.Replace(co2, noise, _clock.UtcNow);
         await _thresholds.SaveChangesAsync(cancellationToken);
+        await _safety.RefreshAsync(area.Id, cancellationToken);
         return existing;
     }
 

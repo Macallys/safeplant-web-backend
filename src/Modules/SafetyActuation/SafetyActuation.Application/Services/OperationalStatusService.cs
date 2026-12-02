@@ -57,6 +57,7 @@ public sealed class OperationalStatusService : IOperationalStatusService
 
     private async Task<OperationalStatus> BuildAsync(IndustrialArea area, CancellationToken cancellationToken)
     {
+        await _safety.RefreshAsync(area.Id, cancellationToken);
         var carbonDioxide = await _readings.LatestCarbonDioxideAsync(area.Id, cancellationToken);
         var noise = await _readings.LatestNoiseAsync(area.Id, cancellationToken);
         var presence = await _readings.LatestPresenceAsync(area.Id, cancellationToken);

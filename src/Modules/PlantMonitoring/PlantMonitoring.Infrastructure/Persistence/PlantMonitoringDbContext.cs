@@ -36,6 +36,8 @@ public sealed class PlantMonitoringDbContext : DbContext
             area.Property(entry => entry.Name).HasColumnName("name").HasMaxLength(120).IsRequired();
             area.Property(entry => entry.Location).HasColumnName("location").HasMaxLength(200).IsRequired();
             area.Property(entry => entry.UpdatedAt).HasColumnName("updated_at");
+            area.Property(entry => entry.IsDeleted).HasColumnName("is_deleted").HasDefaultValue(false);
+            area.HasQueryFilter(entry => !entry.IsDeleted);
         });
 
         modelBuilder.Entity<AreaThresholds>(threshold =>
@@ -46,6 +48,7 @@ public sealed class PlantMonitoringDbContext : DbContext
             threshold.Property(entry => entry.Co2LimitPpm).HasColumnName("co2_limit_ppm");
             threshold.Property(entry => entry.NoiseLimitDb).HasColumnName("noise_limit_db");
             threshold.Property(entry => entry.UpdatedAt).HasColumnName("updated_at");
+            threshold.HasQueryFilter(entry => Areas.Any(area => area.Id == entry.AreaId));
             threshold.HasOne<IndustrialArea>()
                 .WithOne()
                 .HasForeignKey<AreaThresholds>(entry => entry.AreaId)
@@ -61,6 +64,7 @@ public sealed class PlantMonitoringDbContext : DbContext
             device.Property(entry => entry.DeviceId).HasColumnName("device_id").HasMaxLength(64).IsRequired();
             device.HasIndex(entry => entry.DeviceId).IsUnique();
             device.Property(entry => entry.Kind).HasColumnName("kind").HasMaxLength(16).IsRequired();
+            device.HasQueryFilter(entry => Areas.Any(area => area.Id == entry.AreaId));
             device.HasOne<IndustrialArea>()
                 .WithMany()
                 .HasForeignKey(entry => entry.AreaId)

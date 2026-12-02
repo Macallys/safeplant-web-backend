@@ -47,7 +47,8 @@ public static class PlantMonitoringServiceCollectionExtensions
             settings.Co2MinPpm,
             settings.Co2MaxPpm,
             settings.NoiseMinDb,
-            settings.NoiseMaxDb));
+            settings.NoiseMaxDb,
+            serviceProvider.GetRequiredService<IAreaSafetyStatus>()));
         services.AddHostedService<PlantMonitoringMigrator>();
 
         return services;

@@ -21,6 +21,32 @@ public sealed class AreaServiceTests
     }
 
     [Fact]
+    public async Task Delete_archives_area_without_removing_its_history()
+    {
+        var area = new IndustrialArea(Guid.NewGuid(), "Horno", "Nave", _clock.Object.UtcNow.AddDays(-1));
+        _store.Setup(s => s.FindByIdAsync(area.Id, It.IsAny<CancellationToken>())).ReturnsAsync(area);
+        await _sut.DeleteAsync("Supervisor", "Mobile", area.Id.ToString(), CancellationToken.None);
+        area.IsDeleted.Should().BeTrue();
+        area.UpdatedAt.Should().Be(_clock.Object.UtcNow);
+        _store.Verify(s => s.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_rejects_manager_without_changing_area()
+    {
+        var act = () => _sut.DeleteAsync("PlantManager", "Web", Guid.NewGuid().ToString(), CancellationToken.None);
+        (await act.Should().ThrowAsync<AppException>()).Which.StatusCode.Should().Be(403);
+        _store.Verify(s => s.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_returns_not_found_for_missing_area()
+    {
+        var act = () => _sut.DeleteAsync("Supervisor", "Mobile", Guid.NewGuid().ToString(), CancellationToken.None);
+        (await act.Should().ThrowAsync<AppException>()).Which.StatusCode.Should().Be(404);
+    }
+
+    [Fact]
     public async Task Create_returns_area_for_Supervisor_Mobile()
     {
         _store.Setup(s => s.FindByNameAsync("Horno 1", It.IsAny<CancellationToken>()))

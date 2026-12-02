@@ -9,11 +9,13 @@ public sealed class SafetyReadService : ISafetyReadService
 {
     private readonly IAreaStore _areas;
     private readonly ISafetyRecordStore _records;
+    private readonly IAreaSafetyStatus _safety;
 
-    public SafetyReadService(IAreaStore areas, ISafetyRecordStore records)
+    public SafetyReadService(IAreaStore areas, ISafetyRecordStore records, IAreaSafetyStatus safety)
     {
         _areas = areas;
         _records = records;
+        _safety = safety;
     }
 
     public async Task<IReadOnlyList<AlertItem>> ActiveAlertsAsync(
@@ -22,8 +24,15 @@ public sealed class SafetyReadService : ISafetyReadService
         CancellationToken cancellationToken)
     {
         RequireReader(role, channel);
+        var areas = await _areas.ListAsync(cancellationToken);
+        foreach (var area in areas)
+        {
+            await _safety.RefreshAsync(area.Id, cancellationToken);
+        }
+        var activeIds = areas.Select(area => area.Id).ToHashSet();
         var alerts = await _records.ListActiveAlertsAsync(cancellationToken);
-        return alerts.Select(alert => new AlertItem(alert.Id, alert.AreaId, alert.RaisedAt, alert.WithdrawnAt)).ToArray();
+        return alerts.Where(alert => activeIds.Contains(alert.AreaId))
+            .Select(alert => new AlertItem(alert.Id, alert.AreaId, alert.RaisedAt, alert.WithdrawnAt)).ToArray();
     }
 
     public async Task<IReadOnlyList<AlertItem>> ExposuresAsync(

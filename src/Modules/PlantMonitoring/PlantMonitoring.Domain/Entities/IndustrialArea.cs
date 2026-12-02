@@ -22,6 +22,14 @@ public sealed class IndustrialArea
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    public bool IsDeleted { get; private set; }
+
+    public void Delete(DateTimeOffset deletedAt)
+    {
+        IsDeleted = true;
+        UpdatedAt = deletedAt;
+    }
+
     public void Update(string name, string location, DateTimeOffset updatedAt)
     {
         Name = name;

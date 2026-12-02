@@ -4,6 +4,8 @@ namespace PlantMonitoring.Domain.Services;
 
 public interface IAreaService
 {
+    Task DeleteAsync(string role, string channel, string? areaId, CancellationToken cancellationToken);
+
     Task<IndustrialArea> CreateAsync(
         string role,
         string channel,

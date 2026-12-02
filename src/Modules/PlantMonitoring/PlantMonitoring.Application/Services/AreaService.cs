@@ -71,6 +71,14 @@ public sealed class AreaService : IAreaService
         return area;
     }
 
+    public async Task DeleteAsync(string role, string channel, string? areaId, CancellationToken cancellationToken)
+    {
+        RequireSupervisor(role, channel);
+        var area = await FindAreaAsync(areaId, cancellationToken);
+        area.Delete(_clock.UtcNow);
+        await _store.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<IndustrialArea> FindAreaAsync(string? areaId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(areaId, out var id))

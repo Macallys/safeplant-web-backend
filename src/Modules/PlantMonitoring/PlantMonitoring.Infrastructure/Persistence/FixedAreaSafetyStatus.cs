@@ -5,6 +5,8 @@ namespace PlantMonitoring.Infrastructure.Persistence;
 
 public sealed class FixedAreaSafetyStatus : IAreaSafetyStatus
 {
+    public Task RefreshAsync(Guid areaId, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public AreaSafetySnapshot ForArea(Guid areaId) => new("None", false, false);
 
     public IReadOnlyList<AreaAlert> Alerts(Guid areaId, DateTimeOffset from, DateTimeOffset to) => [];

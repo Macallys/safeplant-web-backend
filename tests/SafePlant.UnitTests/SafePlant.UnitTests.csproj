@@ -21,6 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\PlantMonitoring\PlantMonitoring.Infrastructure\PlantMonitoring.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\SafetyActuation\SafetyActuation.Infrastructure\SafetyActuation.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\IAM\IAM.Application\IAM.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\IAM\IAM.Domain\IAM.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\SafetyActuation\SafetyActuation.Application\SafetyActuation.Application.csproj" />

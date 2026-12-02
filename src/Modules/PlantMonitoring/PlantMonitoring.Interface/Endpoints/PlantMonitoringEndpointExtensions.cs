@@ -14,6 +14,14 @@ public static class PlantMonitoringEndpointExtensions
     {
         var secured = app.MapGroup("").AddEndpointFilter<RequireSessionFilter>();
 
+        secured.MapDelete("/api/v1/areas/{areaId}", async (
+            string areaId, HttpContext http, IAreaService areas, CancellationToken cancellationToken) =>
+        {
+            var session = Current(http);
+            await areas.DeleteAsync(session.Role.ToString(), session.Channel.ToString(), areaId, cancellationToken);
+            return Results.NoContent();
+        });
+
         secured.MapPost("/api/v1/areas", async (
             AreaBody body,
             HttpContext http,

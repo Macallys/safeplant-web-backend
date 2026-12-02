@@ -13,13 +13,15 @@ public sealed class ThresholdServiceTests
     private readonly Mock<IAreaStore> _areas = new();
     private readonly Mock<IThresholdStore> _thresholds = new();
     private readonly Mock<IClock> _clock = new();
+    private readonly Mock<IAreaSafetyStatus> _safety = new();
     private readonly ThresholdService _sut;
     private readonly Guid _areaId = Guid.NewGuid();
 
     public ThresholdServiceTests()
     {
         _clock.Setup(c => c.UtcNow).Returns(new DateTimeOffset(2026, 10, 29, 15, 0, 0, TimeSpan.Zero));
-        _sut = new ThresholdService(_areas.Object, _thresholds.Object, _clock.Object, 1, 50000, 1, 140);
+        _sut = new ThresholdService(_areas.Object, _thresholds.Object, _clock.Object, 1, 50000, 1, 140,
+            _safety.Object);
         _areas.Setup(a => a.FindByIdAsync(_areaId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new IndustrialArea(_areaId, "Horno 1", "Nave A", _clock.Object.UtcNow));
     }
@@ -36,6 +38,20 @@ public sealed class ThresholdServiceTests
 
         result.Co2LimitPpm.Should().Be(1000);
         result.NoiseLimitDb.Should().Be(85);
+        _safety.Verify(s => s.RefreshAsync(_areaId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(300, 70)]
+    [InlineData(1000, 85)]
+    public async Task Saving_changed_or_unchanged_thresholds_reconciles_existing_alerts(int co2, int noise)
+    {
+        var existing = new AreaThresholds(_areaId, 1000, 85, _clock.Object.UtcNow);
+        _thresholds.Setup(t => t.FindByAreaIdAsync(_areaId, It.IsAny<CancellationToken>())).ReturnsAsync(existing);
+        await _sut.ConfigureAsync("Supervisor", "Mobile", _areaId.ToString(), co2, noise, CancellationToken.None);
+        _safety.Verify(s => s.RefreshAsync(_areaId, It.IsAny<CancellationToken>()), Times.Once);
+        existing.Co2LimitPpm.Should().Be(co2);
+        existing.NoiseLimitDb.Should().Be(noise);
     }
 
     [Fact]
